@@ -235,6 +235,7 @@ body.pson #psheet{position:static!important;left:auto!important;display:block;ma
 <button class="sec" id="bdel" type="button">Hapus terpilih</button>
 </div>
 <div class="row">
+<button class="sec" id="bright" type="button">Hanya isi sebelah kanan: nyala</button>
 <button class="sec" id="btot" type="button">Total libur: mati</button>
 <button class="sec" id="bpng" type="button">Simpan PNG</button>
 <button class="sec" id="bprint" type="button">Print</button>
@@ -513,7 +514,7 @@ var DAYN=["MG","SN","SL","RB","KM","JM","SB"];
 var MON=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 var CHIPS=[["L","L","Libur"],["CT","CT","Cuti"],["S","S","Sakit"],["SOE","SOE","Safety Operation Engagement"],["BKS","BKS","Sertifikasi Bekasi"],["JOCUP","JOCUP","JOCUP"],["DIKLAT PENGENDALI","DIKLAT","Diklat Pengendali"],["R","R","Rest / istirahat"],["PRS","PRS","Dinas wakilan PRS"],["PLR","PLR","Dinas wakilan PLR"]];
 
-var S=null,totOn=false,brushOnce=false,brush=null,pip=false,drag=false,skipClick=false,sp=false,selDrag=false,blokMode=false,blokStep=0,menu=null;
+var S=null,rightOnly=true,totOn=false,brushOnce=false,brush=null,pip=false,drag=false,skipClick=false,sp=false,selDrag=false,blokMode=false,blokStep=0,menu=null;
 
 /* ---------- tab ---------- */
 function showTab(i){
@@ -1225,13 +1226,16 @@ function histEff(ri){
   return h;
 }
 function autoFill(ri,mode){
-  var r=S.rows[ri],H=histEff(ri),h0=H.length,ctx=H.concat(r.vals),f,am=MAUTO[mode],FP=am?posByName(am.pos):null;
+  var r=S.rows[ri],H=histEff(ri),h0=H.length,full=H.concat(r.vals),f,am=MAUTO[mode],FP=am?posByName(am.pos):null;
+  var fi=0;
+  if(rightOnly){while(fi<full.length&&full[fi]==="")fi++;if(fi>=full.length)return 0}
+  var ctx=full.slice(fi);
   if(am&&FP&&FP.sets.length>1){
     f=autoCycle(ctx,cycleFor(am.pos,am.len,am.si));
   }else{
     var base=am?(am.len===3?"31":"61"):mode;
     f=autoCore(ctx,base,{only:(am&&FP)?FP.sets[0].codes:null,can:getCan(ri),have:function(dd){
-      var h={},k=dd-h0;
+      var h={},k=dd+fi-h0;
       if(k<0)return h;
       S.rows.forEach(function(o,oi){if(o.type==="p"&&oi!==ri&&SHIFT.test(o.vals[k]))h[o.vals[k]]=1});
       return h;
@@ -1239,7 +1243,8 @@ function autoFill(ri,mode){
   }
   var cnt=0,d;
   for(d=0;d<r.vals.length;d++){
-    if(r.vals[d]===""&&ctx[h0+d]!==""){r.vals[d]=ctx[h0+d];r.flags[d]=false;cnt++}
+    var cv=ctx[h0+d-fi];
+    if(h0+d-fi>=0&&r.vals[d]===""&&cv!==""&&cv!==undefined){r.vals[d]=cv;r.flags[d]=false;cnt++}
   }
   return cnt;
 }
@@ -1360,8 +1365,13 @@ function poolFor(PR){
 function adjFill(ri){
   var n=S.n,PR=personRows(ri),pool=poolFor(PR);
   if(!pool.length)return null;
-  var vals=S.rows[ri].vals,cnt=0,full=0,busy=0;
-  for(var d=0;d<n;d++){
+  var vals=S.rows[ri].vals,cnt=0,full=0,busy=0,lead=0;
+  if(rightOnly){
+    lead=n;
+    if(S.mode==="next"&&histEff(ri).some(function(x){return x!==""}))lead=0;
+    else for(var ld=0;ld<n;ld++)if(PR.some(function(x){return S.rows[x].vals[ld]!==""})){lead=ld;break}
+  }
+  for(var d=lead;d<n;d++){
     if(vals[d]!=="")continue;
     if(PR.some(function(x){return x!==ri&&S.rows[x].vals[d]!==""})){busy++;continue}
     var have={};
@@ -1427,7 +1437,7 @@ function runAuto(ri,mode){
     if(!o){S.hist.pop();msg("Baris "+nm+": daftar Bisa dinas masih kosong. Klik kolom Bisa dinas untuk memilih posisi yang bisa diisi orang ini.");return}
     if(!o.cnt){
       S.hist.pop();
-      msg("Baris "+nm+": tidak ada yang diisi ("+o.full+" hari kode dinasnya sudah lengkap"+(o.busy?", "+o.busy+" hari orang ini sudah dinas di baris lain":"")+").");
+      msg("Baris "+nm+": tidak ada yang diisi ("+o.full+" hari kode dinasnya sudah lengkap"+(o.busy?", "+o.busy+" hari orang ini sudah dinas di baris lain":"")+")."+(rightOnly?" Mode 'hanya isi sebelah kanan' nyala: sel kosong di kiri sel terisi pertama dilewati.":""));
       return;
     }
     paintAll();
@@ -1439,7 +1449,7 @@ function runAuto(ri,mode){
   var c=autoFill(ri,mode);
   if(!c){
     S.hist.pop();
-    msg("Baris "+nm+": belum ada sel berisi kode dinas sebagai acuan. Isi satu sel dulu (mis. 11), lalu klik Otomatis lagi.");
+    msg("Baris "+nm+": belum ada sel berisi kode dinas sebagai acuan. Isi satu sel dulu (mis. 11), lalu klik Otomatis lagi."+(rightOnly?" (Mode 'hanya isi sebelah kanan' sedang nyala: sel kosong di kiri sel terisi pertama sengaja dibiarkan.)":""));
     return;
   }
   for(var d2=0;d2<S.n;d2++)paint(ri,d2);
@@ -1837,6 +1847,7 @@ $("pgen").onclick=function(){PRN.codes=genCodeBox();fillPrn();savePrefs()};
 fillStnGen();renderStn();
 
 /* ---------- simpan & muat JSON ---------- */
+$("bright").onclick=function(){rightOnly=!rightOnly;this.textContent="Hanya isi sebelah kanan: "+(rightOnly?"nyala":"mati")};
 function syncTotBtn(){$("btot").textContent="Total libur: "+(totOn?"nyala":"mati")}
 $("bsave").onclick=function(){
   if(!S)return;
