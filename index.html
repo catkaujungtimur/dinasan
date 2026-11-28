@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -96,6 +97,7 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;
 .g th.tl,.g td.tl{width:46px;font-weight:700;font-size:12px}
 .g thead th.tl{background:var(--card);color:var(--mut)}
 .g tr.sec td.tl{background:var(--bd)}
+.g td.c{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .g td.c:empty::after{content:"\00b7";color:var(--mut);opacity:.45}
 .g td.c.sel{background-image:linear-gradient(rgba(31,95,191,.38),rgba(31,95,191,.38))}
 .g td.c.anc{outline:2px solid var(--ac);outline-offset:-2px}
@@ -1903,7 +1905,9 @@ $("bto1").onclick=function(){
   g.addEventListener("pointerdown",function(e){
     skipClick=false;
     if(!S||e.target.tagName==="INPUT")return;
-    var td=cellOf(e);if(!td||e.pointerType!=="mouse")return;
+    var td=cellOf(e);
+    if(td&&e.pointerType!=="mouse"){startTouch(e,td);return}
+    if(!td||e.pointerType!=="mouse")return;
     var ae=document.activeElement;
     if(ae&&ae!==document.body&&ae.blur)ae.blur();
     skipClick=true;
@@ -1912,6 +1916,31 @@ $("bto1").onclick=function(){
     if(e.shiftKey&&S.sel)setSel(S.sel.ar,S.sel.ad,ri,d);else setSel(ri,d,ri,d);
     selDrag=true;e.preventDefault();
   });
+  /* layar sentuh (Android): tekan tahan sebentar lalu geser untuk memblok sel */
+  var tTimer=null,tSel=false,tX=0,tY=0,tTd=null;
+  function tClear(){if(tTimer){clearTimeout(tTimer);tTimer=null}}
+  function startTouch(e,td){
+    tClear();tSel=false;tTd=td;tX=e.clientX;tY=e.clientY;
+    if(brush!==null||pip)return;
+    tTimer=setTimeout(function(){
+      tTimer=null;if(!S||!tTd)return;
+      tSel=true;skipClick=true;
+      var ri=+tTd.getAttribute("data-r"),d=+tTd.getAttribute("data-d");
+      var ae=document.activeElement;if(ae&&ae!==document.body&&ae.blur)ae.blur();
+      setSel(ri,d,ri,d);
+      try{if(navigator.vibrate)navigator.vibrate(25)}catch(x){}
+      msg("Mode blok sentuh: geser jari untuk memperluas, lalu lepas. Gunakan tombol Hapus terpilih bila perlu.","t-ok");
+    },420);
+  }
+  g.addEventListener("pointermove",function(e){
+    if(!S||e.pointerType==="mouse")return;
+    if(tTimer){if(Math.abs(e.clientX-tX)>9||Math.abs(e.clientY-tY)>9)tClear();return}
+    if(!tSel||!S.sel)return;
+    var el=document.elementFromPoint(e.clientX,e.clientY),t2=el&&el.closest?el.closest("td.c"):null;
+    if(t2)setSel(S.sel.ar,S.sel.ad,+t2.getAttribute("data-r"),+t2.getAttribute("data-d"));
+  });
+  document.addEventListener("touchmove",function(e){if(tSel&&e.cancelable)e.preventDefault()},{passive:false});
+  g.addEventListener("contextmenu",function(e){if(tSel||tTimer)e.preventDefault()});
   g.addEventListener("pointerover",function(e){
     if(!S||e.pointerType!=="mouse")return;
     var td=cellOf(e);if(!td)return;
@@ -1939,7 +1968,7 @@ $("bto1").onclick=function(){
     var td=cellOf(e);
     if(S&&td&&brush===null&&!pip&&e.target.tagName!=="INPUT")startEdit(td);
   });
-  var stop=function(){drag=false;sp=false;selDrag=false};
+  var stop=function(){drag=false;sp=false;selDrag=false;tClear();tSel=false};
   document.addEventListener("pointerup",stop);
   document.addEventListener("pointercancel",stop);
   document.addEventListener("pointerdown",function(e){
