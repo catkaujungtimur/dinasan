@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -99,6 +98,9 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;
 .g tr.sec td.tl{background:var(--bd)}
 .g td.c{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .g td.c:empty::after{content:"\00b7";color:var(--mut);opacity:.45}
+.g td.c.mk{box-shadow:inset 0 0 0 3px var(--mk)}
+.g td.c.mk.dup{box-shadow:inset 0 0 0 3px var(--bad),inset 0 0 0 6px var(--mk)}
+.mkb{width:30px;height:30px;padding:0;border-radius:8px;border:2px solid var(--bd);cursor:pointer}
 .g td.c.sel{background-image:linear-gradient(rgba(31,95,191,.38),rgba(31,95,191,.38))}
 .g td.c.anc{outline:2px solid var(--ac);outline-offset:-2px}
 .g thead th.ac{right:0;z-index:5;width:84px;background:var(--card);color:var(--mut)}
@@ -177,7 +179,7 @@ body.pson #psheet{position:static!important;left:auto!important;display:block;ma
 <label for="inp">1. Tempel tabel roster (dari baris tanggal sampai baris terakhir)</label>
 <textarea id="inp" wrap="off" spellcheck="false" placeholder="Blok tabel di Google Sheets, Ctrl+C, lalu Ctrl+V di sini"></textarea>
 <label for="req" style="margin-top:12px">2. Kode yang wajib ada setiap hari <small>(pisahkan dengan koma)</small></label>
-<input type="text" id="req" value="6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,18A,19A,20A">
+<input type="text" id="req" value="6,7,8,9,10,11,12,13,14,15,16,17,18,19,20">
 <div class="row">
 <button id="go">Cek</button>
 <button class="sec" id="edt">Edit</button>
@@ -207,7 +209,7 @@ body.pson #psheet{position:static!important;left:auto!important;display:block;ma
 <details>
 <summary>Pengaturan cek otomatis (opsional)</summary>
 <label for="breq" style="margin-top:10px">Kode yang wajib ada setiap hari <small>(pisahkan dengan koma)</small></label>
-<input type="text" id="breq" value="6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,18A,19A,20A">
+<input type="text" id="breq" value="6,7,8,9,10,11,12,13,14,15,16,17,18,19,20">
 </details>
 </div>
 
@@ -235,6 +237,19 @@ body.pson #psheet{position:static!important;left:auto!important;display:block;ma
 <button class="sec" id="bblok" type="button">Mode blok: mati</button>
 <button class="sec" id="bend" type="button">Perluas blok sampai akhir bulan</button>
 <button class="sec" id="bdel" type="button">Hapus terpilih</button>
+</div>
+<div class="row" id="bmk" style="align-items:center">
+<span style="font-size:13px;color:var(--mut)">Tandai blok:</span>
+<button type="button" class="mkb" data-c="#ffd400" title="Kuning" style="background:#ffd400"></button>
+<button type="button" class="mkb" data-c="#ff8c00" title="Oranye" style="background:#ff8c00"></button>
+<button type="button" class="mkb" data-c="#ff4fa0" title="Merah muda" style="background:#ff4fa0"></button>
+<button type="button" class="mkb" data-c="#8e44ff" title="Ungu" style="background:#8e44ff"></button>
+<button type="button" class="mkb" data-c="#1e90ff" title="Biru" style="background:#1e90ff"></button>
+<button type="button" class="mkb" data-c="#00b050" title="Hijau" style="background:#00b050"></button>
+<button type="button" class="mkb" data-c="#8b5a2b" title="Cokelat" style="background:#8b5a2b"></button>
+<button type="button" class="mkb" data-c="#222222" title="Hitam" style="background:#222222"></button>
+<button class="sec" id="bmkdel" type="button">Hapus tanda</button>
+<button class="sec" id="bmkall" type="button">Hapus semua tanda</button>
 </div>
 <div class="row">
 <button class="sec" id="bright" type="button">Hanya isi sebelah kanan: nyala</button>
@@ -302,7 +317,7 @@ body.pson #psheet{position:static!important;left:auto!important;display:block;ma
 <script>
 /* ===== PENGATURAN STASIUN (dibaca semua tab) ===== */
 var STN_DEF={
-  off:"L",numeric:true,extra:"",labels:"PRS, PLR, PPKA, CPLR, CPRS, PPKW",
+  v:3,off:"L",numeric:true,extra:"",labels:"PRS, PLR, PPKA, CPLR, CPRS, PPKW",
   pos:[
     {name:"KSB",match:"KSB",sets:[],extra:"1",req:false,auto:false,opt:false,dupok:false,fixed:true},
     {name:"WKSB",match:"WKSB",sets:[],extra:"2",req:false,auto:false,opt:false,dupok:false,fixed:true},
@@ -313,9 +328,7 @@ var STN_DEF={
     {name:"PRS",match:"PRS",sets:[{label:"RS A",c:["9","10","11"]},{label:"RS B",c:["12","13","14"]}],extra:"",req:true,auto:true,opt:false,dupok:false,fixed:false},
     {name:"PLR",match:"PLR",sets:[{label:"PLR 1",c:["15","16","17"]},{label:"PLR 2",c:["18","19","20"]}],extra:"",req:true,auto:true,opt:false,dupok:false,fixed:false},
     {name:"ADM",match:"ADM",sets:[{label:"ADM",c:["21","22","23"]}],extra:"",req:false,auto:false,opt:false,dupok:false,fixed:false},
-    {name:"PPKW",match:"PPKW",sets:[],extra:"33",req:false,auto:false,opt:false,dupok:true,fixed:false},
-    {name:"MELOPEN PRS",match:"CPRS",sets:[{label:"MELOPEN PRS",c:["12A","13A","14A"]}],extra:"",req:false,auto:false,opt:true,dupok:false,fixed:false},
-    {name:"MELOPEN PLR",match:"CPRS, CPLR",sets:[{label:"MELOPEN PLR",c:["18A","19A","20A"]}],extra:"",req:true,auto:false,opt:true,dupok:false,fixed:false}
+    {name:"PPKW",match:"PPKW",sets:[],extra:"33",req:false,auto:false,opt:false,dupok:true,fixed:false}
   ]};
 var STN=null,STN_D=null,STN_HOOKS=[];
 function stnUp(s){return String(s==null?"":s).trim().toUpperCase()}
@@ -324,7 +337,7 @@ function stnClone(o){return JSON.parse(JSON.stringify(o))}
 function stnNorm(o){
   var d=stnClone(STN_DEF);
   if(!o||typeof o!=="object"||!Array.isArray(o.pos)||!o.pos.length)return d;
-  var r={off:stnUp(o.off)||"L",numeric:!!o.numeric,extra:String(o.extra||""),labels:String(o.labels==null?"":o.labels),pos:[]};
+  var r={v:+o.v||1,off:stnUp(o.off)||"L",numeric:!!o.numeric,extra:String(o.extra||""),labels:String(o.labels==null?"":o.labels),pos:[]};
   o.pos.forEach(function(p){
     if(!p||typeof p!=="object")return;
     var sets=(Array.isArray(p.sets)?p.sets:[]).map(function(s){
@@ -336,6 +349,7 @@ function stnNorm(o){
     r.pos.push({name:String(p.name==null?"":p.name),match:String(p.match==null?"":p.match),sets:sets,extra:String(p.extra||""),
       req:!!p.req,auto:!!p.auto,opt:!!p.opt,dupok:!!p.dupok,fixed:!!p.fixed});
   });
+  if(r.v<3){r.pos=r.pos.filter(function(p){var n=stnUp(p.name);return n!=="MELOPEN PRS"&&n!=="MELOPEN PLR"});r.v=3}
   return r.pos.length?r:d;
 }
 function stnKeyRe(kw){
@@ -557,7 +571,7 @@ var LEG_DEF=[
 {id:"dik",label:"DIKLAT PENGENDALI",color:"#2f7d32",codes:["DIKLAT*"],merge:true},
 {id:"joc",label:"JOCUP",color:"#17e0f0",codes:["JOCUP"],merge:true},
 {id:"skt",label:"SAKIT",color:"#f4a3c0",codes:["S"],merge:false}];
-var PRN_DEF={title:"ROSTER DINASAN STASIUN BESAR C KETAPANG",foot:"Bentuk G. 166",codes:"1 KEPALA STASIUN\n2 WAKIL KEPALA STASIUN\n3 SPV PERKA\n4 SPV PELKOM\n5 SPV CC\n\n6 PPKA PAGI\n7 PPKA SIANG\n8 PPKA MALAM\nA MELOPEN\n\n9 PRS A PAGI\n10 PRS A SIANG\n11 PRS A MALAM\n21 ADM PAGI\n\n12 PRS B PAGI\n13 PRS B SIANG\n14 PRS B MALAM\n22 ADM SIANG\n\n15 PLR 1 PAGI\n16 PLR 1 SIANG\n17 PLR 1 MALAM\n23 ADM MALAM\n\n18 PLR 2 PAGI\n19 PLR 2 SIANG\n20 PLR 2 MALAM\n33 PPKW"};
+var PRN_DEF={title:"ROSTER DINASAN STASIUN BESAR C KETAPANG",foot:"Bentuk G. 166",codes:"1 KEPALA STASIUN\n2 WAKIL KEPALA STASIUN\n3 SPV PERKA\n4 SPV PELKOM\n5 SPV CC\n\n6 PPKA PAGI\n7 PPKA SIANG\n8 PPKA MALAM\n\n9 PRS A PAGI\n10 PRS A SIANG\n11 PRS A MALAM\n21 ADM PAGI\n\n12 PRS B PAGI\n13 PRS B SIANG\n14 PRS B MALAM\n22 ADM SIANG\n\n15 PLR 1 PAGI\n16 PLR 1 SIANG\n17 PLR 1 MALAM\n23 ADM MALAM\n\n18 PLR 2 PAGI\n19 PLR 2 SIANG\n20 PLR 2 MALAM\n33 PPKW"};
 var LEG=clone(LEG_DEF),PRN=clone(PRN_DEF),LEGX={ex:{},pre:[]};
 function normLeg(a){
   var out=[],seen={};
@@ -656,7 +670,7 @@ function parseB(text){
 }
 
 /* ---------- state ---------- */
-function snap(){return JSON.stringify(S.rows.map(function(r){return r.type==="p"?[r.vals,r.flags]:0}))}
+function snap(){return JSON.stringify(S.rows.map(function(r){return r.type==="p"?[r.vals,r.flags,r.mk||[]]:0}))}
 function mkState(mode,P,names,rows,n,notes,title){
   var oldS=S;
   S={can:(oldS&&oldS.P===P&&oldS.can)?oldS.can:[],mode:mode,P:P,n:n,names:names,rows:rows,notes:notes||[],title:title,hist:[],tds:[],ths:[],sel:null};
@@ -906,7 +920,9 @@ function buildGrid(){
 function fxOf(r){return fixedFor(r.cells[S.P.jabIdx]||"")}
 function paint(ri,d){
   var r=S.rows[ri],td=S.tds[ri][d],v=r.vals[d];
-  td.className="c "+cellCls(v,fxOf(r))+(r.flags[d]?" q":"")+(inSel(ri,d)?" sel":"")+(S.sel&&S.sel.ar===ri&&S.sel.ad===d?" anc":"");
+  var mk=r.mk&&/^#[0-9a-f]{6}$/i.test(r.mk[d]||"")?r.mk[d]:"";
+  td.className="c "+cellCls(v,fxOf(r))+(r.flags[d]?" q":"")+(mk?" mk":"")+(inSel(ri,d)?" sel":"")+(S.sel&&S.sel.ar===ri&&S.sel.ad===d?" anc":"");
+  if(mk)td.style.setProperty("--mk",mk);else td.style.removeProperty("--mk");
   td.textContent=lab(v);td.title=v;
 }
 function paintAll(){
@@ -1049,7 +1065,7 @@ function syncPal(){
 function push(){S.hist.push(snap());if(S.hist.length>150)S.hist.shift()}
 function restore(str){
   var a=JSON.parse(str);
-  S.rows.forEach(function(r,i){if(r.type==="p"){r.vals=a[i][0];r.flags=a[i][1]}});
+  S.rows.forEach(function(r,i){if(r.type==="p"){r.vals=a[i][0];r.flags=a[i][1];r.mk=a[i][2]||[]}});
   paintAll();refresh();
 }
 /* ---------- seleksi blok ---------- */
@@ -1976,6 +1992,26 @@ $("bto1").onclick=function(){
   });
   $("bblok").onclick=function(){blokMode=!blokMode;blokStep=0;syncBlok()};
   $("bdel").onclick=function(){if(S)clearSelCells()};
+  function markSel(color){
+    var b=selBox();
+    if(!b){msg("Blok sel dulu, lalu pilih warna tandanya.");return}
+    push();var any=false;
+    for(var ri=b.r1;ri<=b.r2;ri++){
+      var r=S.rows[ri];if(!r||r.type!=="p")continue;
+      if(!r.mk)r.mk=[];
+      for(var d=b.d1;d<=b.d2;d++){if((r.mk[d]||"")!==color){r.mk[d]=color;any=true}}
+    }
+    if(!any){S.hist.pop();return}
+    msg("");paintBox(b);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#bmk .mkb"),function(b){b.onclick=function(){if(S)markSel(b.getAttribute("data-c"))}});
+  $("bmkdel").onclick=function(){if(S)markSel("")};
+  $("bmkall").onclick=function(){
+    if(!S)return;push();var any=false;
+    S.rows.forEach(function(r){if(r.type==="p"&&r.mk&&r.mk.some(function(x){return x})){r.mk=[];any=true}});
+    if(!any){S.hist.pop();return}
+    msg("Semua tanda warna dihapus.","t-ok");paintAll();
+  };
   $("bend").onclick=function(){
     if(!S)return;
     if(!S.sel){msg("Pilih sel dulu, lalu perluas sampai akhir bulan.");return}
